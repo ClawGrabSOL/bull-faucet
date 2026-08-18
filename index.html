@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bull Faucet - Free Solana!</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="assets/bull.png">
+    <link rel="apple-touch-icon" href="assets/bull.png">
+    <style>
+        body {
+            font-family: Georgia, serif;
+            font-size: 14px;
+            margin: 0;
+            padding: 20px;
+            background: #fff;
+        }
+        h1 {
+            color: #9945FF;
+            font-size: 48px;
+            margin: 0 0 20px 0;
+            font-weight: normal;
+        }
+        h2 {
+            font-size: 18px;
+            margin: 25px 0 10px 0;
+        }
+        a {
+            color: #14F195;
+        }
+        #container {
+            display: flex;
+            max-width: 900px;
+        }
+        #sidebar {
+            width: 140px;
+            padding-right: 20px;
+            font-size: 13px;
+        }
+        #sidebar b {
+            font-size: 14px;
+        }
+        #main {
+            flex: 1;
+        }
+        #faucet-img {
+            width: 120px;
+            margin-bottom: 15px;
+        }
+        input[type="text"] {
+            font-size: 14px;
+            padding: 2px;
+        }
+        button {
+            font-size: 14px;
+            padding: 2px 10px;
+        }
+        #captcha-box {
+            border: 2px solid #c0c0c0;
+            background: #ffffcc;
+            padding: 15px;
+            margin: 15px 0;
+            display: inline-block;
+        }
+        #captcha-question {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        #message {
+            color: green;
+            font-weight: bold;
+        }
+        #message.error {
+            color: red;
+        }
+        code {
+            background: #f0f0f0;
+            padding: 2px 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <div id="sidebar">
+        <img id="faucet-img" src="assets/bull.png" alt="Bull Faucet - a cast iron faucet with bull horns">
+
+        <p>
+            <b><span id="balance">...</span> SOL</b><br>
+            available
+        </p>
+
+        <p>
+            <b>Other Sites:</b><br>
+            <a href="https://solana.com">Solana.com</a><br>
+            <a href="https://phantom.app">Phantom Wallet</a>
+        </p>
+    </div>
+
+    <div id="main">
+        <h1>Bull Faucet</h1>
+
+        <h2>Get Solana from the Bull Faucet</h2>
+
+        <p>
+            I'm giving away <b>0.001 SOL</b> per visitor; just solve the "captcha" then enter your Solana Receiving address and press Get Some:
+        </p>
+
+        <div id="captcha-box">
+            <div id="captcha-question">3 + 4 =</div>
+            <input type="text" id="captcha-answer" size="6" placeholder="?">
+        </div>
+
+        <p>
+            Your Solana Address: <input type="text" id="wallet" size="45">
+            <button id="claim-btn" onclick="claim()">Get Some!</button>
+        </p>
+
+        <p id="message"></p>
+
+        <h2>What is Solana?</h2>
+        <p>
+            Solana is a high-performance blockchain. It's fast, cheap, and used by millions of people worldwide.
+            Visit the <a href="https://solana.com">Solana.com</a> website for all the geeky details.
+        </p>
+
+        <h2>How do I get a Solana Receiving Address?</h2>
+        <p>
+            Download and install a wallet like <a href="https://phantom.app">Phantom</a>.
+            Your wallet address will be shown at the top - it's a long string starting with a letter.
+        </p>
+
+        <h2>Where does the SOL come from?</h2>
+        <p>
+            SOL is earned through the Bull Faucet itself - no donations needed. Just grab your drops and go.
+        </p>
+
+        <h2>What's the catch?</h2>
+        <p>
+            No catch-- I want Solana to be successful, so I created this little service to give you a few coins to start with.<br>
+            -- <a href="https://x.com/ClawGrabSOL">claw</a>
+        </p>
+    </div>
+</div>
+
+<script>
+let captchaAnswer = 0;
+
+function newCaptcha() {
+    const a = Math.floor(Math.random() * 10) + 1;
+    const b = Math.floor(Math.random() * 10) + 1;
+    document.getElementById('captcha-question').textContent = a + ' + ' + b + ' =';
+    document.getElementById('captcha-answer').value = '';
+    captchaAnswer = a + b;
+}
+
+async function fetchInfo() {
+    try {
+        const res = await fetch('/api/info');
+        const data = await res.json();
+        document.getElementById('balance').textContent = data.balance.toFixed(4);
+    } catch (e) {
+        // fallback for static preview
+        document.getElementById('balance').textContent = '1.2345';
+    }
+}
+
+async function claim() {
+    const wallet = document.getElementById('wallet').value.trim();
+    const answer = parseInt(document.getElementById('captcha-answer').value);
+    const msg = document.getElementById('message');
+    const btn = document.getElementById('claim-btn');
+
+    msg.className = '';
+
+    if (!wallet || wallet.length < 32) {
+        msg.className = 'error';
+        msg.textContent = 'Please enter a valid Solana address.';
+        return;
+    }
+
+    if (answer !== captchaAnswer) {
+        msg.className = 'error';
+        msg.textContent = 'Wrong captcha answer, try again.';
+        newCaptcha();
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    msg.textContent = '';
+
+    try {
+        const res = await fetch('/api/claim', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ wallet: wallet, captcha: answer })
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+            msg.innerHTML = '0.001 SOL sent! <a href="https://solscan.io/tx/' + data.txHash + '">View transaction</a>';
+            fetchInfo();
+        } else {
+            msg.className = 'error';
+            msg.textContent = data.error || 'Something went wrong.';
+        }
+    } catch (e) {
+        msg.className = 'error';
+        msg.textContent = 'Error connecting to server.';
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Get Some!';
+    newCaptcha();
+}
+
+newCaptcha();
+fetchInfo();
+</script>
+</body>
+</html>
